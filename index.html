@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nutrition Logger</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f0; color: #1a1a1a; min-height: 100vh; padding: 24px 16px; }
+
+  h1 { font-size: 20px; font-weight: 500; margin-bottom: 4px; }
+  .date-label { font-size: 13px; color: #666; margin-bottom: 20px; }
+
+  .summary-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 24px; }
+  .metric-card { background: #fff; border-radius: 10px; border: 0.5px solid rgba(0,0,0,0.1); padding: 14px 16px; }
+  .metric-label { font-size: 12px; color: #888; margin-bottom: 4px; }
+  .metric-value { font-size: 26px; font-weight: 500; }
+  .metric-sub { font-size: 12px; color: #888; margin-top: 2px; }
+  .metric-value.ok { color: #1a7a4a; }
+  .metric-value.over { color: #c0392b; }
+  .metric-value.under { color: #1a1a1a; }
+
+  .progress-bar-bg { height: 6px; background: #eee; border-radius: 3px; margin-top: 8px; overflow: hidden; }
+  .progress-bar-fill { height: 100%; border-radius: 3px; transition: width 0.3s; }
+  .fill-kcal { background: #5a9fd4; }
+  .fill-protein { background: #2ecc71; }
+  .fill-over { background: #e74c3c; }
+
+  .section-title { font-size: 13px; font-weight: 500; color: #888; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 10px; }
+
+  .add-form { background: #fff; border-radius: 12px; border: 0.5px solid rgba(0,0,0,0.1); padding: 16px; margin-bottom: 20px; }
+  .form-row { display: grid; grid-template-columns: 1fr 80px 80px; gap: 8px; align-items: end; margin-bottom: 8px; }
+  .form-field label { font-size: 12px; color: #888; display: block; margin-bottom: 4px; }
+  .form-field input { width: 100%; padding: 8px 10px; border: 0.5px solid rgba(0,0,0,0.15); border-radius: 7px; font-size: 14px; background: #fafafa; color: #1a1a1a; }
+  .form-field input:focus { outline: none; border-color: #5a9fd4; background: #fff; }
+  .add-btn { width: 100%; padding: 9px; background: #1a1a1a; color: #fff; border: none; border-radius: 7px; font-size: 14px; cursor: pointer; }
+  .add-btn:hover { background: #333; }
+
+  .presets-title { font-size: 12px; color: #888; margin-bottom: 8px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .preset-btn { font-size: 12px; padding: 5px 10px; border: 0.5px solid rgba(0,0,0,0.15); border-radius: 6px; background: #f5f5f0; color: #1a1a1a; cursor: pointer; white-space: nowrap; }
+  .preset-btn:hover { background: #e8e8e4; border-color: rgba(0,0,0,0.25); }
+
+  .log-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 24px; }
+  .log-item { background: #fff; border-radius: 9px; border: 0.5px solid rgba(0,0,0,0.08); padding: 11px 14px; display: flex; align-items: center; justify-content: space-between; }
+  .log-item-name { font-size: 14px; font-weight: 500; }
+  .log-item-meta { font-size: 12px; color: #888; margin-top: 2px; }
+  .log-item-right { display: flex; align-items: center; gap: 12px; }
+  .log-item-kcal { font-size: 14px; font-weight: 500; color: #5a9fd4; }
+  .log-item-protein { font-size: 14px; font-weight: 500; color: #2ecc71; }
+  .delete-btn { background: none; border: none; cursor: pointer; color: #ccc; font-size: 16px; padding: 2px 4px; }
+  .delete-btn:hover { color: #e74c3c; }
+
+  .history-section { margin-bottom: 24px; }
+  .history-item { background: #fff; border-radius: 9px; border: 0.5px solid rgba(0,0,0,0.08); padding: 11px 14px; margin-bottom: 6px; }
+  .history-header { display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+  .history-date { font-size: 13px; font-weight: 500; }
+  .history-pills { display: flex; gap: 6px; align-items: center; }
+  .pill { font-size: 11px; padding: 3px 8px; border-radius: 5px; font-weight: 500; }
+  .pill-kcal { background: #e8f2fb; color: #2874a6; }
+  .pill-protein { background: #eafaf1; color: #1e8449; }
+  .chevron { font-size: 11px; color: #aaa; margin-left: 6px; transition: transform 0.2s; }
+  .chevron.open { transform: rotate(180deg); }
+  .history-entries { display: none; margin-top: 10px; border-top: 0.5px solid rgba(0,0,0,0.06); padding-top: 10px; }
+  .history-entries.open { display: block; }
+  .history-entry-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .history-entry-name { flex: 1; font-size: 13px; }
+  .history-entry-input { width: 68px; padding: 5px 7px; border: 0.5px solid rgba(0,0,0,0.15); border-radius: 6px; font-size: 13px; background: #fafafa; color: #1a1a1a; text-align: right; }
+  .history-entry-input:focus { outline: none; border-color: #5a9fd4; background: #fff; }
+  .history-entry-label { font-size: 11px; color: #aaa; }
+  .save-row-btn { font-size: 11px; padding: 4px 9px; border: none; border-radius: 5px; background: #1a1a1a; color: #fff; cursor: pointer; white-space: nowrap; }
+  .save-row-btn:hover { background: #333; }
+  .history-add-row { display: grid; grid-template-columns: 1fr 68px 68px auto; gap: 6px; align-items: end; margin-top: 8px; padding-top: 8px; border-top: 0.5px solid rgba(0,0,0,0.06); }
+  .history-add-row input { padding: 5px 7px; border: 0.5px solid rgba(0,0,0,0.15); border-radius: 6px; font-size: 13px; background: #fafafa; color: #1a1a1a; width: 100%; }
+  .history-add-row input:focus { outline: none; border-color: #5a9fd4; background: #fff; }
+
+  @media (prefers-color-scheme: dark) {
+    .history-item { background: #2a2a2a; border-color: rgba(255,255,255,0.08); }
+    .history-entries { border-top-color: rgba(255,255,255,0.06); }
+    .history-add-row { border-top-color: rgba(255,255,255,0.06); }
+    .history-entry-input, .history-add-row input { background: #333; border-color: rgba(255,255,255,0.12); color: #f0f0f0; }
+    .history-entry-input:focus, .history-add-row input:focus { background: #3a3a3a; }
+    .save-row-btn { background: #f0f0f0; color: #1a1a1a; }
+  }
+
+  .empty-state { text-align: center; padding: 32px 16px; color: #aaa; font-size: 14px; }
+
+  .tabs { display: flex; gap: 4px; background: #eee; border-radius: 9px; padding: 3px; margin-bottom: 20px; }
+  .tab { flex: 1; text-align: center; padding: 7px; font-size: 13px; border-radius: 7px; cursor: pointer; color: #888; border: none; background: none; }
+  .tab.active { background: #fff; color: #1a1a1a; font-weight: 500; box-shadow: 0 0.5px 2px rgba(0,0,0,0.1); }
+
+  @media (prefers-color-scheme: dark) {
+    .preset-btn { background: #2a2a2a; border-color: rgba(255,255,255,0.12); color: #f0f0f0; }
+    .preset-btn:hover { background: #3a3a3a; }
+    body { background: #1a1a1a; color: #f0f0f0; }
+    .metric-card, .add-form, .log-item { background: #2a2a2a; border-color: rgba(255,255,255,0.08); }
+    .form-field input { background: #333; border-color: rgba(255,255,255,0.12); color: #f0f0f0; }
+    .form-field input:focus { background: #3a3a3a; border-color: #5a9fd4; }
+    .add-btn { background: #f0f0f0; color: #1a1a1a; }
+    .add-btn:hover { background: #ddd; }
+    .tabs { background: #2a2a2a; }
+    .tab.active { background: #3a3a3a; color: #f0f0f0; }
+    .progress-bar-bg { background: #333; }
+    .section-title { color: #666; }
+    .date-label { color: #888; }
+    .metric-label, .log-item-meta, .metric-sub { color: #888; }
+    .pill-kcal { background: #1a3a52; color: #7ec8f0; }
+    .pill-protein { background: #1a3a2a; color: #6ed89a; }
+    .metric-value.ok { color: #4ecf82; }
+  }
+</style>
+</head>
+<body>
+
+<h1>Nutrition</h1>
+<div class="date-label" id="today-label"></div>
+<div id="storage-status" style="font-size:11px;color:#aaa;margin-bottom:14px;margin-top:-8px">Connecting to data file…</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('today')">Today</button>
+  <button class="tab" onclick="switchTab('history')">History</button>
+</div>
+
+<div id="tab-today">
+  <div class="summary-grid">
+    <div class="metric-card">
+      <div class="metric-label">Calories</div>
+      <div class="metric-value under" id="kcal-value">0</div>
+      <div class="metric-sub" id="kcal-sub">Target: 1500–1800</div>
+      <div class="progress-bar-bg"><div class="progress-bar-fill fill-kcal" id="kcal-bar" style="width:0%"></div></div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Protein</div>
+      <div class="metric-value under" id="protein-value">0g</div>
+      <div class="metric-sub" id="protein-sub">Target: 125g</div>
+      <div class="progress-bar-bg"><div class="progress-bar-fill fill-protein" id="protein-bar" style="width:0%"></div></div>
+    </div>
+  </div>
+
+  <div class="add-form">
+    <div class="section-title" style="margin-bottom:12px">Add food</div>
+    <div class="presets-title">Quick add</div>
+    <div class="presets">
+      <button class="preset-btn" onclick="applyPreset('Protein Shake', 113, 24)">Protein Shake</button>
+      <button class="preset-btn" onclick="applyPreset('Salmon Rice Bowl', 500, 32)">Salmon Rice Bowl</button>
+      <button class="preset-btn" onclick="applyPreset('Lamb Biryani', 498, 32)">Lamb Biryani</button>
+      <button class="preset-btn" onclick="applyPreset('Chilli Sea Bass & Rice', 475, 36)">Chilli Sea Bass & Rice</button>
+    </div>
+    <div class="form-row">
+      <div class="form-field">
+        <label>Food</label>
+        <input type="text" id="input-name" placeholder="e.g. Chicken breast" />
+      </div>
+      <div class="form-field">
+        <label>kcal</label>
+        <input type="number" id="input-kcal" placeholder="0" min="0" />
+      </div>
+      <div class="form-field">
+        <label>protein g</label>
+        <input type="number" id="input-protein" placeholder="0" min="0" step="0.5" />
+      </div>
+    </div>
+    <button class="add-btn" onclick="addEntry()">Add</button>
+  </div>
+
+  <div class="section-title">Today's log</div>
+  <div class="log-list" id="log-list">
+    <div class="empty-state" id="empty-msg">Nothing logged yet</div>
+  </div>
+</div>
+
+<div id="tab-history" style="display:none">
+  <div class="section-title">Past days</div>
+  <div id="history-list">
+    <div class="empty-state">No history yet</div>
+  </div>
+  <div style="display:flex;gap:8px;margin-top:16px">
+    <button class="add-btn" style="background:none;border:0.5px solid rgba(0,0,0,0.15);color:#555;flex:1" onclick="exportData()">Export backup</button>
+    <label style="flex:1">
+      <input type="file" accept=".json" style="display:none" onchange="importData(event)">
+      <span class="add-btn" style="display:block;text-align:center;background:none;border:0.5px solid rgba(0,0,0,0.15);color:#555;cursor:pointer">Import backup</span>
+    </label>
+  </div>
+</div>
+
+<script>
+const KCAL_MIN = 1500, KCAL_MAX = 1800, PROTEIN_TARGET = 125;
+
+function todayKey() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function loadData() {
+  try { return JSON.parse(localStorage.getItem('nutrition_log') || '{}'); } catch { return {}; }
+}
+
+function saveData(data) {
+  localStorage.setItem('nutrition_log', JSON.stringify(data));
+}
+
+function exportData() {
+  const data = loadData();
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'nutrition-backup.json';
+  a.click();
+}
+
+function importData(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      saveData(data);
+      renderToday();
+      renderHistory();
+      alert('Data imported!');
+    } catch { alert('Invalid file.'); }
+  };
+  reader.readAsText(file);
+}
+
+function initStorage() {
+  document.getElementById('storage-status').textContent = 'Data saves in this browser · use Export to back up';
+}
+
+function getToday() {
+  const data = loadData();
+  const key = todayKey();
+  if (!data[key]) data[key] = [];
+  return { data, key, entries: data[key] };
+}
+
+function renderToday() {
+  const { entries } = getToday();
+  const totalKcal = entries.reduce((s, e) => s + (e.kcal || 0), 0);
+  const totalProtein = entries.reduce((s, e) => s + (e.protein || 0), 0);
+
+  const kcalEl = document.getElementById('kcal-value');
+  kcalEl.textContent = totalKcal;
+  kcalEl.className = 'metric-value ' + (totalKcal >= KCAL_MIN && totalKcal <= KCAL_MAX ? 'ok' : totalKcal > KCAL_MAX ? 'over' : 'under');
+
+  const kcalPct = Math.min((totalKcal / KCAL_MAX) * 100, 100);
+  const kcalBar = document.getElementById('kcal-bar');
+  kcalBar.style.width = kcalPct + '%';
+  kcalBar.className = 'progress-bar-fill ' + (totalKcal > KCAL_MAX ? 'fill-over' : 'fill-kcal');
+
+  document.getElementById('kcal-sub').textContent = `${KCAL_MAX - totalKcal > 0 ? (KCAL_MAX - totalKcal) + ' remaining' : 'At limit'} · target 1500–1800`;
+
+  const proteinEl = document.getElementById('protein-value');
+  proteinEl.textContent = totalProtein.toFixed(0) + 'g';
+  proteinEl.className = 'metric-value ' + (totalProtein >= PROTEIN_TARGET ? 'ok' : 'under');
+
+  const proteinPct = Math.min((totalProtein / PROTEIN_TARGET) * 100, 100);
+  const proteinBar = document.getElementById('protein-bar');
+  proteinBar.style.width = proteinPct + '%';
+  proteinBar.className = 'progress-bar-fill ' + (totalProtein > PROTEIN_TARGET * 1.2 ? 'fill-over' : 'fill-protein');
+
+  document.getElementById('protein-sub').textContent = `${Math.max(0, PROTEIN_TARGET - totalProtein).toFixed(0)}g to go · target 125g`;
+
+  const list = document.getElementById('log-list');
+  const empty = document.getElementById('empty-msg');
+  if (entries.length === 0) {
+    list.innerHTML = '<div class="empty-state" id="empty-msg">Nothing logged yet</div>';
+    return;
+  }
+
+  list.innerHTML = entries.map((e, i) => `
+    <div class="log-item">
+      <div>
+        <div class="log-item-name">${e.name}</div>
+        <div class="log-item-meta">${e.time || ''}</div>
+      </div>
+      <div class="log-item-right">
+        <span class="log-item-kcal">${e.kcal} kcal</span>
+        <span class="log-item-protein">${e.protein}g</span>
+        <button class="delete-btn" onclick="deleteEntry(${i})" aria-label="Delete">×</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function applyPreset(name, kcal, protein) {
+  document.getElementById('input-name').value = name;
+  document.getElementById('input-kcal').value = kcal;
+  document.getElementById('input-protein').value = protein;
+  addEntry();
+}
+
+function addEntry() {
+  const name = document.getElementById('input-name').value.trim();
+  const kcal = parseFloat(document.getElementById('input-kcal').value) || 0;
+  const protein = parseFloat(document.getElementById('input-protein').value) || 0;
+  if (!name) { document.getElementById('input-name').focus(); return; }
+
+  const { data, key, entries } = getToday();
+  const now = new Date();
+  const time = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  entries.push({ name, kcal, protein, time });
+  data[key] = entries;
+  saveData(data);
+
+  document.getElementById('input-name').value = '';
+  document.getElementById('input-kcal').value = '';
+  document.getElementById('input-protein').value = '';
+  document.getElementById('input-name').focus();
+  renderToday();
+}
+
+function deleteEntry(index) {
+  const { data, key, entries } = getToday();
+  entries.splice(index, 1);
+  data[key] = entries;
+  saveData(data);
+  renderToday();
+}
+
+function renderHistory() {
+  const data = loadData();
+  const today = todayKey();
+  const days = Object.keys(data).filter(k => k !== today).sort().reverse();
+  const container = document.getElementById('history-list');
+
+  if (days.length === 0) {
+    container.innerHTML = '<div class="empty-state">No history yet</div>';
+    return;
+  }
+
+  container.innerHTML = days.map(day => {
+    const entries = data[day];
+    const kcal = entries.reduce((s, e) => s + (e.kcal || 0), 0);
+    const protein = entries.reduce((s, e) => s + (e.protein || 0), 0);
+    const d = new Date(day + 'T12:00:00');
+    const label = d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+    return `
+      <div class="history-item" id="hitem-${day}">
+        <div class="history-header" onclick="toggleHistoryDay('${day}')">
+          <span class="history-date">${label}</span>
+          <div class="history-pills">
+            <span class="pill pill-kcal" id="hkcal-${day}">${kcal} kcal</span>
+            <span class="pill pill-protein" id="hprot-${day}">${protein.toFixed(0)}g protein</span>
+            <span class="chevron" id="hchev-${day}">▼</span>
+          </div>
+        </div>
+        <div class="history-entries" id="hentries-${day}">
+          ${renderHistoryEntries(day, entries)}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderHistoryEntries(day, entries) {
+  const rows = entries.map((e, i) => `
+    <div class="history-entry-row" id="hrow-${day}-${i}">
+      <span class="history-entry-name">${e.name}</span>
+      <div>
+        <input class="history-entry-input" type="number" id="hkcal-inp-${day}-${i}" value="${e.kcal || 0}" min="0" />
+        <div class="history-entry-label" style="text-align:right;margin-top:2px">kcal</div>
+      </div>
+      <div>
+        <input class="history-entry-input" type="number" id="hprot-inp-${day}-${i}" value="${e.protein || 0}" min="0" step="0.5" />
+        <div class="history-entry-label" style="text-align:right;margin-top:2px">protein g</div>
+      </div>
+      <button class="save-row-btn" onclick="saveHistoryEntry('${day}', ${i})">Save</button>
+      <button class="delete-btn" onclick="deleteHistoryEntry('${day}', ${i})" style="color:#ccc;font-size:16px;background:none;border:none;cursor:pointer">×</button>
+    </div>
+  `).join('');
+
+  return rows + `
+    <div class="history-add-row" id="hadd-${day}">
+      <input type="text" placeholder="Add food" id="hadd-name-${day}" />
+      <input type="number" placeholder="kcal" id="hadd-kcal-${day}" min="0" />
+      <input type="number" placeholder="g" id="hadd-prot-${day}" min="0" step="0.5" />
+      <button class="save-row-btn" onclick="addHistoryEntry('${day}')">Add</button>
+    </div>
+  `;
+}
+
+function toggleHistoryDay(day) {
+  const entries = document.getElementById('hentries-' + day);
+  const chev = document.getElementById('hchev-' + day);
+  const open = entries.classList.toggle('open');
+  chev.classList.toggle('open', open);
+}
+
+function refreshHistoryPills(day) {
+  const data = loadData();
+  const entries = data[day] || [];
+  const kcal = entries.reduce((s, e) => s + (e.kcal || 0), 0);
+  const protein = entries.reduce((s, e) => s + (e.protein || 0), 0);
+  document.getElementById('hkcal-' + day).textContent = kcal + ' kcal';
+  document.getElementById('hprot-' + day).textContent = protein.toFixed(0) + 'g protein';
+}
+
+function saveHistoryEntry(day, i) {
+  const data = loadData();
+  const entries = data[day] || [];
+  entries[i].kcal = parseFloat(document.getElementById('hkcal-inp-' + day + '-' + i).value) || 0;
+  entries[i].protein = parseFloat(document.getElementById('hprot-inp-' + day + '-' + i).value) || 0;
+  data[day] = entries;
+  saveData(data);
+  refreshHistoryPills(day);
+}
+
+function deleteHistoryEntry(day, i) {
+  const data = loadData();
+  const entries = data[day] || [];
+  entries.splice(i, 1);
+  data[day] = entries;
+  saveData(data);
+  // re-render entries panel in place
+  document.getElementById('hentries-' + day).innerHTML = renderHistoryEntries(day, entries);
+  refreshHistoryPills(day);
+}
+
+function addHistoryEntry(day) {
+  const name = document.getElementById('hadd-name-' + day).value.trim();
+  const kcal = parseFloat(document.getElementById('hadd-kcal-' + day).value) || 0;
+  const protein = parseFloat(document.getElementById('hadd-prot-' + day).value) || 0;
+  if (!name) { document.getElementById('hadd-name-' + day).focus(); return; }
+  const data = loadData();
+  if (!data[day]) data[day] = [];
+  data[day].push({ name, kcal, protein });
+  saveData(data);
+  document.getElementById('hentries-' + day).innerHTML = renderHistoryEntries(day, data[day]);
+  refreshHistoryPills(day);
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', (i === 0) === (tab === 'today')));
+  document.getElementById('tab-today').style.display = tab === 'today' ? '' : 'none';
+  document.getElementById('tab-history').style.display = tab === 'history' ? '' : 'none';
+  if (tab === 'history') renderHistory();
+}
+
+document.getElementById('input-name').addEventListener('keydown', e => { if (e.key === 'Enter') { document.getElementById('input-kcal').focus(); } });
+document.getElementById('input-kcal').addEventListener('keydown', e => { if (e.key === 'Enter') { document.getElementById('input-protein').focus(); } });
+document.getElementById('input-protein').addEventListener('keydown', e => { if (e.key === 'Enter') addEntry(); });
+
+const now = new Date();
+document.getElementById('today-label').textContent = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+
+initStorage();
+renderToday();
+</script>
+</body>
+</html>
